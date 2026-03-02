@@ -1,0 +1,98 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String   @id @default(cuid())
+  name          String
+  email         String   @unique
+  password      String
+  role          Role     @default(PEMINJAM)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  approvedLoans Loan[]   @relation("ApproverLoans")
+  loans         Loan[]   @relation("BorrowerLoans")
+  logs          Log[]
+}
+
+model Category {
+  id          String      @id @default(cuid())
+  name        String      @unique
+  description String?
+  equipment   Equipment[]
+}
+
+model Equipment {
+  id          String          @id @default(cuid())
+  name        String
+  description String?
+  image       String?
+  status      EquipmentStatus @default(AVAILABLE)
+  categoryId  String
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  stock       Int             @default(1)
+  category    Category        @relation(fields: [categoryId], references: [id])
+  loans       Loan[]
+
+  @@index([categoryId], map: "Equipment_categoryId_fkey")
+}
+
+model Loan {
+  id             String     @id @default(cuid())
+  userId         String
+  equipmentId    String
+  loanDate       DateTime   @default(now())
+  returnDate     DateTime?
+  expectedReturn DateTime
+  status         LoanStatus @default(PENDING)
+  approvedById   String?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  fine           Int        @default(0)
+  quantity       Int        @default(1)
+  approvedBy     User?      @relation("ApproverLoans", fields: [approvedById], references: [id])
+  equipment      Equipment  @relation(fields: [equipmentId], references: [id])
+  user           User       @relation("BorrowerLoans", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([approvedById], map: "Loan_approvedById_fkey")
+  @@index([equipmentId], map: "Loan_equipmentId_fkey")
+  @@index([userId], map: "Loan_userId_fkey")
+}
+
+model Log {
+  id        String   @id @default(cuid())
+  userId    String
+  action    String
+  details   String?
+  timestamp DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "Log_userId_fkey")
+}
+
+enum Role {
+  ADMIN
+  PETUGAS
+  PEMINJAM
+}
+
+enum EquipmentStatus {
+  AVAILABLE
+  BORROWED
+  DAMAGED
+  LOST
+}
+
+enum LoanStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  RETURNED
+  OVERDUE
+}
